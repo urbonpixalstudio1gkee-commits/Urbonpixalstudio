@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <title>URBON PIXAL STUDIO | Dashboard</title>
+    <style>
+        body { background: #0f172a; color: white; font-family: sans-serif; padding: 20px; }
+        .nav { display: flex; justify-content: space-between; border-bottom: 2px solid #38bdf8; padding-bottom: 10px; margin-bottom: 20px; }
+        .card { background: #1e293b; padding: 20px; border-radius: 10px; border: 1px solid #334155; margin-bottom: 20px; }
+        input, select { padding: 12px; margin: 5px; border-radius: 5px; border: none; width: 220px; background: #334155; color: white; }
+        button { padding: 10px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; border: none; }
+        .save-btn { background: #38bdf8; color: white; }
+        .edit-btn { background: #eab308; color: black; margin-right: 5px; }
+        .delete-btn { background: #ef4444; color: white; }
+        .search-box { width: 100%; max-width: 400px; margin: 10px 5px 20px 5px; border: 2px solid #38bdf8; background: #1e293b; color: white; padding: 12px; border-radius: 5px; }
+        table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 10px; overflow: hidden; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #334155; }
+        th { background-color: #38bdf8; color: white; }
+        .status-badge { padding: 5px 10px; border-radius: 15px; font-size: 0.8rem; }
+        .pending { background: #f59e0b; color: black; }
+        .active { background: #3b82f6; color: white; }
+        .complete { background: #10b981; color: white; }
+    </style>
+</head>
+<body>
+
+    <div class="nav">
+        <h2>URBON PIXAL STUDIO</h2>
+        <button onclick="window.location.href='/'" style="background: #ef4444; color: white;">लॉगआउट</button>
+    </div>
+
+    <div class="card">
+        <h3 id="formTitle">नया डेटा जोड़ें</h3>
+        <input type="hidden" id="editIndex" value="">
+        <input type="text" id="agencyName" placeholder="एजेंसी का नाम">
+        <input type="text" id="videoTitle" placeholder="वीडियो का टाइटल">
+        <select id="status">
+            <option value="पेंडिंग">पेंडिंग (Pending)</option>
+            <option value="एक्टिव">एक्टिव (Active)</option>
+            <option value="कम्पलीट">कम्पलीट (Complete)</option>
+        </select>
+        <button class="save-btn" id="mainBtn" onclick="saveData()">डेटा सेव करें</button>
+    </div>
+
+    <input type="text" id="searchInput" class="search-box" placeholder="🔍 यहाँ खोजें (एजेंसी या वीडियो का नाम)..." onkeyup="filterData()">
+
+    <table id="dataTable">
+        <thead>
+            <tr>
+                <th>एजेंसी</th>
+                <th>वीडियो टाइटल</th>
+                <th>स्टेटस</th>
+                <th>तारीख</th>
+                <th>एक्शन</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+
+    <script>
+        window.onload = function() { displayData(); };
+
+        function saveData() {
+            const agency = document.getElementById('agencyName').value;
+            const title = document.getElementById('videoTitle').value;
+            const status = document.getElementById('status').value;
+            const editIndex = document.getElementById('editIndex').value;
+            const date = new Date().toLocaleDateString();
+
+            if(agency.trim() === "" || title.trim() === "") {
+                alert("कृपया एजेंसी और वीडियो का नाम भरें!");
+                return;
+            }
+
+            let studioData = JSON.parse(localStorage.getItem('studioData')) || [];
+
+            if (editIndex === "") {
+                // नया डेटा जोड़ना
+                studioData.push({ agency, title, status, date });
+            } else {
+                // पुराना डेटा अपडेट करना
+                studioData[editIndex] = { agency, title, status, date };
+                document.getElementById('editIndex').value = "";
+                document.getElementById('mainBtn').innerText = "डेटा सेव करें";
+                document.getElementById('formTitle').innerText = "नया डेटा जोड़ें";
+            }
+
+            localStorage.setItem('studioData', JSON.stringify(studioData));
+            
+            // फॉर्म साफ़ करना
+            document.getElementById('agencyName').value = "";
+            document.getElementById('videoTitle').value = "";
+            document.getElementById('status').value = "पेंडिंग";
+            
+            displayData();
+        }
+
+        function displayData(filterText = "") {
+            const studioData = JSON.parse(localStorage.getItem('studioData')) || [];
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = "";
+
+            studioData.forEach((item, index) => {
+                // सर्च फ़िल्टर चेक करें
+                const agencyMatch = item.agency.toLowerCase().includes(filterText.toLowerCase());
+                const titleMatch = item.title.toLowerCase().includes(filterText.toLowerCase());
+
+                if (agencyMatch || titleMatch) {
+                    let sClass = item.status === 'पेंडिंग' ? 'pending' : (item.status === 'एक्टिव' ? 'active' : 'complete');
+                    
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${item.agency}</td>
+                            <td>${item.title}</td>
+                            <td><span class="status-badge ${sClass}">${item.status}</span></td>
+                            <td>${item.date}</td>
+                            <td>
+                                <button class="edit-btn" onclick="editData(${index})">Edit</button>
+                                <button class="delete-btn" onclick="deleteData(${index})">Delete</button>
+                            </td>
+                        </tr>`;
+                }
+            });
+        }
+
+        function filterData() {
+            const text = document.getElementById('searchInput').value;
+            displayData(text);
+        }
+
+        function editData(index) {
+            const studioData = JSON.parse(localStorage.getItem('studioData'));
+            const item = studioData[index];
+            
+            document.getElementById('agencyName').value = item.agency;
+            document.getElementById('videoTitle').value = item.title;
+            document.getElementById('status').value = item.status;
+            document.getElementById('editIndex').value = index;
+            
+            document.getElementById('mainBtn').innerText = "अपडेट करें";
+            document.getElementById('formTitle').innerText = "डेटा सुधारें";
+            window.scrollTo(0, 0); // पेज को ऊपर ले जाए ताकि फॉर्म दिखे
+        }
+
+        function deleteData(index) {
+            if(confirm("क्या आप इसे सच में हटाना चाहते हैं?")) {
+                let studioData = JSON.parse(localStorage.getItem('studioData'));
+                studioData.splice(index, 1);
+                localStorage.setItem('studioData', JSON.stringify(studioData));
+                displayData();
+            }
+        }
+    </script>
+</body>
+</html>
